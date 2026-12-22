@@ -1,0 +1,28 @@
+[package]
+name = "squeeze"
+version = "0.1.0"
+edition = "2024"
+description = "Squeeze — native desktop batch image compressor built with GPUI"
+license = "MIT OR Apache-2.0"
+
+[workspace]
+members = ["codec"]
+
+[dependencies]
+gpui = "0.3.0"
+# runtime_shaders avoids needing Xcode's optional Metal Toolchain at build time;
+# GPUI compiles its shaders at runtime instead.
+gpui_platform = { version = "0.3.0", features = ["runtime_shaders", "font-kit"] }
+squeeze-codec = { path = "codec" }
+arboard = "3.7.0"
+rfd = { version = "0.18.0", default-features = false }
+zip = { version = "9.9.0", default-features = false }
+anyhow = "1.0"
+async-channel = "2.3"
+url = "2"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+strip = "symbols"

@@ -1,0 +1,20 @@
+# macOS
+.DS_Store
+._*
+.Spotlight-V100
+.Trashes
+
+# Rust / build output
+/rust/target/
+/rust/dist/
+target/
+**/*.rs.bk
+
+# Logs / temp files
+*.log
+*.tmp
+
+# Editors / IDEs
+.vscode/
+.idea/
+*.swp
