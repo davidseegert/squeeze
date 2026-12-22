@@ -14,7 +14,7 @@ It is built with **Rust** and **[GPUI](https://gpui.rs)**, the GPU-accelerated U
 - **Visual quality review** — inspect the original, the compressed result, or a draggable split wipe at 100% or fit-to-window zoom.
 - **Side-by-side format comparison** — encode the batch with every compatible format and see real totals, deltas, and the `BEST` option before committing.
 - **Batch resize** — scale by percent or fixed width/height using crop, contain, or skew, with an optional *Don't enlarge* guard.
-- **Flexible saving** — download the current image, export the whole batch as a ZIP, or save all results directly beside their source files with explicit collision warnings.
+- **Flexible saving** — copy the current compressed image back to the clipboard, download the current image, export the whole batch as a ZIP, or save all results directly beside their source files with explicit collision warnings.
 - **Drag, drop, and paste** — add files from Finder, drop them anywhere on the window, pick them from the native file dialog, or paste an image with `⌘V`.
 - **Finder “Open With” support** — open images directly into Squeeze from Finder, including files with spaces in their names.
 - **Headless CLI** — every compression setting is also available from the terminal for scripts, automation, and batch jobs.
@@ -32,7 +32,7 @@ GIF/APNG/animated inputs are processed as their first frame. EXIF orientation is
 
 Squeeze uses a dark studio workspace with four main areas:
 
-- **Canvas (centre)** — the selected image at 100% (one image pixel per screen pixel), centred. Switch between **Original**, **Split**, and **Compressed**; drag the centre divider in Split view to wipe between them. Use **Fit**, **− / +**, drag to pan when zoomed, or hold **Space** to peek at the original. The toolbar shows the file name, format/mode, original → new dimensions, real output size, delta vs. original, and a **Download** button.
+- **Canvas (centre)** — the selected image at 100% (one image pixel per screen pixel), centred. Switch between **Original**, **Split**, and **Compressed**; drag the centre divider in Split view to wipe between them. Use **Fit**, **− / +**, drag to pan when zoomed, or hold **Space** to peek at the original. The toolbar shows the file name, format/mode, original → new dimensions, real output size, delta vs. original, and **Copy** (`⌘C`) and **Download** actions for the current result.
 - **Filmstrip (bottom)** — every imported image as a thumbnail card with its status, output size, delta, and resolution. Click a card or press **← / →** to switch. Each card shows planned dimensions while encoding and real dimensions once finished, and has a remove button.
 - **Properties panel (right)** — mode (Lossy/Lossless), output format, and per-format options: quality sliders linked to numeric fields for WebP, WebP alpha, JPEG, AVIF, and JPEG XL, plus encoder effort/method/speed, chroma subsampling, progressive toggles, and PNG optimisation. Also includes batch resize, JPEG matte swatches, *Keep original if output is larger*, and Reset.
 - **Top bar** — live recipe pill (`Auto → WebP · Lossy`), batch status, and actions for **Add images**, **Paste**, **Compare formats**, **Guide**, **Download .zip**, and **Save all to folders**.

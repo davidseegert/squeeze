@@ -71,6 +71,10 @@ enum AppEvent {
     SaveDone {
         result: Result<(usize, usize), String>,
     },
+    CopyReady {
+        /// Decoded pixels of the compressed result as RGBA, plus dimensions.
+        result: Result<(Vec<u8>, u32, u32), String>,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -327,6 +331,7 @@ pub struct SqueezeApp {
     guide_open: bool,
     zip_busy: bool,
     saving: bool,
+    copy_busy: bool,
     toast: Option<Toast>,
     next_toast_id: u64,
     root_focus: FocusHandle,
@@ -443,6 +448,7 @@ impl SqueezeApp {
             guide_open: false,
             zip_busy: false,
             saving: false,
+            copy_busy: false,
             toast: None,
             next_toast_id: 1,
             root_focus,
@@ -651,6 +657,26 @@ impl SqueezeApp {
                         self.toast(msg, ToastTone::Info, cx);
                     }
                     Err(err) => self.toast(format!("Saving failed: {err}"), ToastTone::Error, cx),
+                }
+                cx.notify();
+            }
+            AppEvent::CopyReady { result } => {
+                self.copy_busy = false;
+                match result {
+                    Ok((rgba, width, height)) => {
+                        let set = arboard::Clipboard::new().and_then(|mut clipboard| {
+                            clipboard.set_image(arboard::ImageData {
+                                width: width as usize,
+                                height: height as usize,
+                                bytes: std::borrow::Cow::Owned(rgba),
+                            })
+                        });
+                        match set {
+                            Ok(()) => self.toast("Copied compressed image to clipboard.", ToastTone::Info, cx),
+                            Err(err) => self.toast(format!("Couldn’t copy image to clipboard: {err}"), ToastTone::Error, cx),
+                        }
+                    }
+                    Err(err) => self.toast(format!("Couldn’t prepare image for clipboard: {err}"), ToastTone::Error, cx),
                 }
                 cx.notify();
             }
@@ -1790,6 +1816,30 @@ impl SqueezeApp {
         }
     }
 
+    /// Decode the compressed result off the UI thread and copy its pixels to the clipboard.
+    fn copy_item_image(&mut self, item_id: u64, cx: &mut Context<Self>) {
+        if self.copy_busy {
+            return;
+        }
+        let Some(item) = self.items.iter().find(|i| i.id == item_id) else { return };
+        if item.pending || item.stale || self.dirty || item.result_error.is_some() {
+            return;
+        }
+        let Some(res) = &item.result else { return };
+        let bytes = res.bytes.clone();
+        self.copy_busy = true;
+        cx.notify();
+        let tx = self.events_tx.clone();
+        std::thread::spawn(move || {
+            let result = (|| -> Result<(Vec<u8>, u32, u32), String> {
+                let rgba = squeeze_codec::decode_any(&bytes)?;
+                let (width, height) = rgba.dimensions();
+                Ok((rgba.into_raw(), width, height))
+            })();
+            let _ = tx.send_blocking(AppEvent::CopyReady { result });
+        });
+    }
+
     fn download_zip(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.focus_root(window, cx);
         if !self.can_download_all() || self.zip_busy {
@@ -1850,6 +1900,13 @@ impl SqueezeApp {
         }
         // Canvas shortcuts only fire when no text field has focus.
         if !self.root_focus.is_focused(window) {
+            return;
+        }
+        if cmd && ks.key.eq_ignore_ascii_case("c") {
+            if self.canvas.active_id != 0 {
+                self.copy_item_image(self.canvas.active_id, cx);
+            }
+            cx.stop_propagation();
             return;
         }
         if ks.key == "left" || ks.key == "arrowleft" {
@@ -2620,6 +2677,28 @@ impl SqueezeApp {
             && self
                 .active_item()
                 .is_some_and(|i| i.result.is_some() && i.result_error.is_none() && !i.pending && !i.stale);
+        let can_copy_current = can_download_current && !self.copy_busy;
+        let mut copy_btn = div()
+            .id("canvas-copy")
+            .h(px(32.))
+            .px(px(11.))
+            .rounded(px(7.))
+            .border_1()
+            .border_color(c(LINE_STRONG))
+            .bg(c(SURFACE))
+            .flex()
+            .items_center()
+            .justify_center()
+            .gap(px(5.))
+            .text_size(px(11.))
+            .font_weight(FontWeight::SEMIBOLD)
+            .text_color(c(INK))
+            .child(if self.copy_busy { "Copying…" } else { "Copy" });
+        if can_copy_current {
+            copy_btn = copy_btn.cursor_pointer().hover(|s| s.bg(c(0x2b323c)).border_color(c(INK_SOFT))).on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| this.copy_item_image(active_id, cx)));
+        } else {
+            copy_btn = copy_btn.opacity(0.35);
+        }
         let mut dl_btn = div()
             .id("canvas-download")
             .h(px(32.))
@@ -2655,7 +2734,7 @@ impl SqueezeApp {
             .border_b_1()
             .border_color(c(LINE))
             .child(info)
-            .child(div().flex().items_center().gap(px(7.)).flex_none().child(view_group).child(zoom_group).child(dl_btn))
+            .child(div().flex().items_center().gap(px(7.)).flex_none().child(view_group).child(zoom_group).child(copy_btn).child(dl_btn))
     }
 
     fn render_canvas_empty(&mut self, cx: &mut Context<Self>) -> Div {
@@ -4872,7 +4951,7 @@ impl SqueezeApp {
             .child(guide_h("Transparency and alpha loss"))
             .child(guide_p("JPEG cannot store transparency — there is no alpha channel in the format. If you choose JPEG for an image with transparency, every semi-transparent pixel is blended onto the selected matte colour and fully transparent areas become solid matte. Soft shadows and anti-aliased edges survive only as blends against that colour. The properties panel warns before this happens and the matte is also used for Contain padding. WebP, AVIF, JPEG XL and PNG preserve alpha, including in Contain padding, which stays transparent for those formats. In lossy WebP, alpha quality 100 (the default) keeps the alpha channel lossless; lowering it compresses transparency lossily and can soften edges. Lossy AVIF keeps alpha at lossless quality."))
             .child(guide_h("Real sizes, comparison and full-size review"))
-            .child(guide_p("Every size shown is the actual byte length of the encoded file for the current recipe — not a model or a guess. Sizes refresh shortly after you change a setting. Quality controls pair a slider with a linked number field: drag for quick exploration or type an exact value. Each file in the bottom filmstrip shows its size and, whenever resizing changes it, its new resolution (old → new px); the canvas toolbar repeats the new dimensions. Click any filmstrip thumbnail (or use ← / →) to show it on the canvas. The canvas toolbar flips between Original, Split and Compressed: Split draws the original on the left and the compressed result on the right with a draggable centre divider so you can wipe between them. It opens at 100% (one image pixel per screen pixel, centred); switch to Fit to see the whole image, use + / − to zoom, drag to pan when zoomed, or hold Space to peek at the original. Compare formats encodes the whole batch with every compatible format using the current geometry and each format’s saved settings, then shows real totals so you can pick the winner with one click."))
+            .child(guide_p("Every size shown is the actual byte length of the encoded file for the current recipe — not a model or a guess. Sizes refresh shortly after you change a setting. Quality controls pair a slider with a linked number field: drag for quick exploration or type an exact value. Each file in the bottom filmstrip shows its size and, whenever resizing changes it, its new resolution (old → new px); the canvas toolbar repeats the new dimensions. Click any filmstrip thumbnail (or use ← / →) to show it on the canvas. The canvas toolbar flips between Original, Split and Compressed: Split draws the original on the left and the compressed result on the right with a draggable centre divider so you can wipe between them. It opens at 100% (one image pixel per screen pixel, centred); switch to Fit to see the whole image, use + / − to zoom, drag to pan when zoomed, or hold Space to peek at the original. Copy (or ⌘C) puts the compressed image on the clipboard for pasting into other apps, and Download saves it to a file. Compare formats encodes the whole batch with every compatible format using the current geometry and each format’s saved settings, then shows real totals so you can pick the winner with one click."))
             .child(guide_h("Saving: next to originals, overwrite warnings, ZIP"))
             .child(guide_p("Save all to folders writes every result directly beside its source image, with no per-file dialog. Same-format results go back to the original path and therefore replace the original file; when that (or any other existing target, such as a pre-existing .webp) would be overwritten, a warning dialog lists how many files will be replaced and requires confirmation. Different-extension results are stored in the same folder under the new extension (photo.jpg → photo.webp) and need no dialog unless that file already exists. Kept-original files are left untouched. Two inputs that map to the same target are de-duplicated with -2, -3. Images pasted from the clipboard have no folder, so they are saved to ~/Downloads (or ~/Squeeze if there is no Downloads folder). Download .zip or the Download button above the canvas still lets you choose any destination with a standard save dialog; ZIP entries use the -min suffix so they never clash with originals."))
             .child(guide_h("Credits"))
