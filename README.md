@@ -30,7 +30,7 @@ GIF/APNG/animated inputs are processed as their first frame. EXIF orientation is
 
 ## The studio
 
-Squeeze uses a dark, Photoshop-style workspace with four main areas:
+Squeeze uses a dark studio workspace with four main areas:
 
 - **Canvas (centre)** — the selected image at 100% (one image pixel per screen pixel), centred. Switch between **Original**, **Split**, and **Compressed**; drag the centre divider in Split view to wipe between them. Use **Fit**, **− / +**, drag to pan when zoomed, or hold **Space** to peek at the original. The toolbar shows the file name, format/mode, original → new dimensions, real output size, delta vs. original, and a **Download** button.
 - **Filmstrip (bottom)** — every imported image as a thumbnail card with its status, output size, delta, and resolution. Click a card or press **← / →** to switch. Each card shows planned dimensions while encoding and real dimensions once finished, and has a remove button.
