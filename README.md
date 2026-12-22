@@ -6,8 +6,7 @@
 
 It is built with **Rust** and **[GPUI](https://gpui.rs)**, the GPU-accelerated UI framework behind the Zed editor. Everything runs locally on your Mac — nothing is uploaded, and no account or network connection is required.
 
-<img width="1535" height="1067" alt="grafik" src="https://github.com/user-attachments/assets/7762c619-8b73-454b-975a-cad8854d64de" />
-
+<img width="768" height="534" alt="grafik" src="https://github.com/user-attachments/assets/9ba161b1-fa81-49ab-a566-5082e1d12ff7" />
 
 ## What it does
 
